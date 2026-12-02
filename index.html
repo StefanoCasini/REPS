@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Allenamento">
+<meta name="theme-color" content="#0e1114">
+<title>Allenamento</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0e1114;
+  --surface:#171b20;
+  --surface2:#20252c;
+  --line:#2b313a;
+  --text:#eef1f4;
+  --muted:#8e97a4;
+  --accent:#ff7a1f;
+  --accent-soft:rgba(255,122,31,.14);
+  --good:#3fbf7f;
+  --good-soft:rgba(63,191,127,.15);
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --font-body:"Barlow",-apple-system,system-ui,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:var(--font-body);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.wrap{max-width:560px;margin:0 auto;padding:12px 16px calc(130px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 82%,rgba(14,17,20,0));
+  padding:calc(10px + env(safe-area-inset-top)) 16px 10px;margin:calc(-1 * env(safe-area-inset-top)) -16px 4px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-family:var(--font-display);font-weight:700;font-size:28px;letter-spacing:.5px;margin:0;text-transform:uppercase}
+.sync{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+nav.tabs{display:flex;gap:6px;margin-top:10px;background:var(--surface);padding:4px;border-radius:12px;border:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs[hidden]{display:none}
+nav.tabs a{flex:1 0 auto;font-family:var(--font-display);font-weight:600;font-size:18px;text-align:center;text-decoration:none;color:var(--muted);padding:8px 12px;border-radius:9px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+nav.tabs a.on{background:var(--accent);color:#1a0d02}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.dayhead{display:grid;gap:8px;margin:6px 0 14px}
+.dayhead h2,.pagehead{font-family:var(--font-display);font-size:24px;margin:0;font-weight:700;text-wrap:balance}
+.pagehead{margin:6px 0 4px}
+.meta{color:var(--muted);font-size:14px}
+.progress{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.warn{background:var(--accent-soft);border-left:3px solid var(--accent);padding:10px 12px;border-radius:8px;font-size:14px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.list{display:grid;gap:12px}
+.exhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.exhead h3{margin:0;font-size:18px;font-weight:600;line-height:1.25}
+.num{font-family:var(--font-display);color:var(--accent);font-size:15px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.rest{color:var(--accent);border:1px solid rgba(255,122,31,.45);background:var(--accent-soft);font:inherit;font-size:13px;cursor:pointer;min-height:30px}
+.chip.ready{background:var(--good-soft);color:var(--good)}
+.last{font-size:13px;color:var(--muted);white-space:pre-line}
+.last b{color:var(--text);font-weight:500}
+details.how summary{cursor:pointer;color:var(--muted);font-size:14px;list-style:none}
+details.how summary::-webkit-details-marker{display:none}
+details.how summary::before{content:"+ ";color:var(--accent);font-weight:600}
+details.how[open] summary::before{content:"− "}
+details.how p{margin:8px 0 0;font-size:14px;max-width:65ch;white-space:pre-line}
+details.how a{color:var(--accent)}
+
+.sets{display:grid;gap:6px}
+.set{display:grid;grid-template-columns:34px 1fr 52px;gap:8px;align-items:center}
+.set .n{font-family:var(--font-display);font-size:17px;color:var(--muted);text-align:center}
+.inp,.set input{width:100%;font:inherit;font-size:16px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+.set input{font-size:17px;font-variant-numeric:tabular-nums}
+.set input::placeholder,.inp::placeholder,textarea::placeholder{color:#59616c}
+select.inp{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.done{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);font:inherit;font-size:20px;cursor:pointer}
+.set.is-done input{border-color:rgba(63,191,127,.45)}
+.set.is-done .done{background:var(--good);border-color:var(--good);color:#06150d}
+label.sm{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+textarea{width:100%;min-height:80px;font:inherit;font-size:16px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical}
+.section-t{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.6px;font-size:15px;color:var(--muted);margin:18px 0 8px}
+ul.plain{margin:0;padding-left:18px;font-size:15px}
+ul.plain li{margin:2px 0}
+
+.hist{display:grid;gap:12px}
+.hist .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-top:1px solid var(--line);padding-top:6px}
+.hist .row span:last-child{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--text);padding:8px 12px;min-height:42px;cursor:pointer;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a0d02;font-weight:600}
+.btn.danger{color:#ff9a9a}
+.btn.confirm{background:#5a1f1f;color:#fff;border-color:#7a2a2a}
+.btn.sq{min-width:42px;padding:8px 0}
+.btn[disabled]{opacity:.35;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns.col{display:grid;grid-template-columns:1fr}
+.btns.two{display:grid;grid-template-columns:1fr 1fr}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.help{font-size:13px;color:var(--muted);margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.dayrow{display:flex;align-items:center;gap:8px}
+.dayrow .info{flex:1;min-width:0}
+.dayrow .info b{display:block;font-size:17px;font-weight:600}
+.dayrow .info span{font-size:13px;color:var(--muted)}
+.excard{border-color:#353c46}
+
+.welcome{display:grid;gap:14px;margin-top:10px}
+.welcome p{margin:0;color:var(--muted)}
+
+.toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;z-index:20;
+  background:#2a3038;color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;border:1px solid var(--line);transition:all .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.timer{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(23,27,32,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+.timer.idle .ctl{visibility:hidden}
+.timer.idle .clock{font-family:var(--font-body);font-weight:500;font-size:16px;color:var(--text);padding:4px 0}
+.timer.idle .bar{visibility:hidden}
+.timer .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.timer .lbl{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer .clock{font-family:var(--font-display);font-weight:700;font-size:44px;line-height:1;font-variant-numeric:tabular-nums;color:var(--accent)}
+.timer.end .clock{color:var(--good)}
+.timer .ctl{display:flex;gap:6px;grid-row:1 / span 2;grid-column:2}
+.timer .ctl button{min-width:52px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.timer .bar{grid-column:1 / -1;height:4px;background:var(--surface2);border-radius:9px;overflow:hidden;margin-top:6px}
+.timer .bar i{display:block;height:100%;background:var(--accent)}
+.timer.end .bar i{background:var(--good)}
+.timer.hidden{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Allenamento</h1><span class="sync">Salvato sul telefono</span></div>
+    <nav class="tabs" id="tabs" aria-label="Sezioni"></nav>
+  </header>
+  <main id="view"></main>
+</div>
+
+<input type="file" id="file" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="timer idle" id="timer" role="timer" aria-live="polite">
+  <div class="in">
+    <div class="lbl" id="tLabel">Timer di recupero</div>
+    <div class="ctl">
+      <button type="button" id="tMinus" aria-label="Togli 15 secondi">−15</button>
+      <button type="button" id="tPlus" aria-label="Aggiungi 15 secondi">+15</button>
+      <button type="button" id="tSkip">Salta</button>
+    </div>
+    <div class="clock" id="tClock">Tocca ✓ alla fine di ogni serie</div>
+    <div class="bar"><i id="tBar" style="width:100%"></i></div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   PROGRAMMA DI ESEMPIO
+   Viene proposto solo al primo avvio ("Inizia con il programma di esempio").
+   Ognuno poi modifica il proprio programma dalla scheda "Programma":
+   le modifiche restano sul suo telefono e non toccano questo file.
+   ===================================================================== */
+const EXAMPLE_PLAN = {
+  days: [
+    {
+      id: "lun", name: "Lunedì", title: "Gambe, schiena e core",
+      warn: "Mercoledì c'è la partita: sulle gambe tieni sempre 2-3 ripetizioni di riserva, niente cedimento.",
+      warmup: ["2 min di saltelli o skip sul posto", "Circonduzioni di braccia e anche", "10 squat lenti", "10 affondi camminati", "10 slanci per gamba"],
+      ex: [
+        {id:"squat", name:"Squat con elastico sotto i piedi", sets:3, reps:"12-15", rest:75, how:"Elastico sotto i piedi, maniglie all'altezza delle spalle. Scendi in 3 secondi fino a cosce parallele, ginocchia nella direzione delle punte, risali spingendo coi talloni.", video:"resistance band squat form"},
+        {id:"bulgari", name:"Affondi bulgari", sets:3, reps:"8-12", side:"per gamba", rest:120, how:"Piede dietro appoggiato su sedia o divano, piede davanti un passo lungo avanti. Scendi verticale finché la coscia davanti è parallela, il ginocchio resta sopra il piede. Il peso è sulla gamba davanti.", video:"bulgarian split squat form"},
+        {id:"rdl", name:"Stacco rumeno con elastico", sets:3, reps:"10-12", rest:90, how:"Elastico sotto i piedi, gambe quasi tese. Spingi il bacino indietro con la schiena dritta, maniglie vicine alle gambe, finché senti tirare dietro la coscia. Risali stringendo i glutei.", video:"resistance band romanian deadlift"},
+        {id:"ponte", name:"Ponte glutei su una gamba", sets:3, reps:"12-15", side:"per gamba", rest:60, how:"Sdraiato, un piede a terra vicino al sedere, l'altra gamba sollevata. Spingi col tallone e alza il bacino fino ad allineare spalle, anche e ginocchio. Fermo 1 secondo in alto.", video:"single leg glute bridge"},
+        {id:"polpacci", name:"Polpacci su una gamba sul gradino", sets:3, reps:"15-20", side:"per gamba", rest:45, how:"Avampiede sul bordo di un gradino, tallone fuori. Scendi bene sotto il livello del gradino e sali più in alto che puoi. Tieniti al muro solo per l'equilibrio.", video:"single leg calf raise step"},
+        {id:"trazioni", name:"Trazioni presa prona con elastico", sets:4, reps:"6-10", rest:120, how:"Mani poco più larghe delle spalle, palmi in avanti, elastico sotto ginocchio o piede. Parti da braccia tese, tira il petto verso la sbarra portando i gomiti verso i fianchi. Scendi controllato.", video:"band assisted pull up"},
+        {id:"rematore", name:"Rematore con elastico", sets:3, reps:"12-15", rest:75, how:"Elastico sotto i piedi, busto inclinato a 45° con schiena dritta. Tira le maniglie verso l'ombelico portando i gomiti dietro, stringi le scapole, scendi lento.", video:"resistance band bent over row"},
+        {id:"plank", name:"Plank", sets:3, reps:"40", unit:"sec", rest:45, how:"Avambracci a terra sotto le spalle, corpo dritto dalla testa ai talloni. Stringi addome e glutei, non far cadere il bacino. Segna i secondi tenuti.", video:"plank proper form"},
+        {id:"deadbug", name:"Dead bug", sets:3, reps:"10", side:"per lato", rest:45, how:"A pancia in su, braccia verso il soffitto e ginocchia a 90°. Allunga braccio e gamba opposti verso terra senza staccare la parte bassa della schiena dal pavimento, poi cambia lato.", video:"dead bug exercise"}
+      ]
+    },
+    {
+      id: "mar", name: "Martedì", title: "Petto, spalle e braccia",
+      warn: "Qui puoi spingere di più: chiudi ogni serie con 1-2 ripetizioni di riserva.",
+      warmup: ["Circonduzioni di braccia avanti e indietro", "10 piegamenti facili", "15 tirate al viso con elastico leggero", "5 trazioni con elastico grosso"],
+      ex: [
+        {id:"piegamenti", name:"Piegamenti sulle maniglie, piedi rialzati", sets:4, reps:"8-12", rest:90, how:"Mani sulle maniglie, piedi su una sedia o un gradino. Scendi in 2-3 secondi sotto il livello delle mani, gomiti a circa 45° dal busto, corpo rigido.", video:"decline push up on handles"},
+        {id:"chinup", name:"Trazioni presa supina con elastico", sets:3, reps:"6-10", rest:120, how:"Palmi verso di te, mani alla larghezza delle spalle. Tira il mento sopra la sbarra, scendi fino a braccia tese. Lavora molto anche il bicipite.", video:"band assisted chin up"},
+        {id:"pike", name:"Pike push-up", sets:3, reps:"8-12", rest:90, how:"Bacino in alto, corpo a V rovesciata. Piega le braccia e porta la testa verso il pavimento davanti alle mani, poi spingi via. È una distensione per le spalle.", video:"pike push up form"},
+        {id:"diamante", name:"Piegamenti stretti o a diamante", sets:3, reps:"10-15", rest:75, how:"Mani vicine sotto il petto (pollici e indici che formano un rombo, oppure solo strette). Gomiti vicini al corpo: lavorano i tricipiti.", video:"diamond push up form"},
+        {id:"laterali", name:"Alzate laterali con elastico", sets:3, reps:"15-20", rest:60, how:"Elastico sotto i piedi, braccia lungo i fianchi con gomiti appena piegati. Alza le braccia di lato fino all'altezza delle spalle, scendi lento.", video:"resistance band lateral raise"},
+        {id:"facepull", name:"Tirate al viso con elastico", sets:3, reps:"15", rest:60, how:"Elastico ancorato all'altezza del viso (maniglia della porta o sbarra). Tira verso la fronte allargando i gomiti in fuori e alti, stringi le scapole.", video:"resistance band face pull"},
+        {id:"curl", name:"Curl bicipiti con elastico", sets:3, reps:"12-15", rest:60, how:"Elastico sotto i piedi, gomiti fermi ai fianchi. Sali fino in alto, stringi, scendi in 2-3 secondi.", video:"resistance band bicep curl"},
+        {id:"ginocchia", name:"Ginocchia al petto alla sbarra", sets:3, reps:"8-12", rest:60, how:"Appeso alla sbarra a braccia tese, porta le ginocchia verso il petto arrotolando il bacino, senza dondolare. Allena anche la presa.", video:"hanging knee raise"},
+        {id:"negative", name:"Negative di trazione (finale)", sets:3, reps:"1-3", rest:90, how:"Senza elastico: salta o sali con una sedia fino al mento sopra la sbarra, poi scendi il più lentamente possibile (almeno 5 secondi). È la via più rapida per la prima trazione libera.", video:"negative pull up"}
+      ]
+    }
+  ]
+};
+
+/* ---------- Utilità ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+const todayISO = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const parseISO = iso => { const [y,m,d] = String(iso).split("-").map(Number); return new Date(y, m-1, d); };
+const fmtDate = iso => { try { return parseISO(iso).toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"}); } catch(e){ return iso; } };
+const fmtDateLong = iso => { try { return parseISO(iso).toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short",year:"numeric"}); } catch(e){ return iso; } };
+const fmtRest = s => s >= 60 ? (Math.floor(s/60) + " min" + (s%60 ? " " + (s%60) + " s" : "")) : s + " s";
+const yt = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+const videoUrl = ex => /^https?:\/\//i.test(ex.video || "") ? ex.video : yt(ex.video || ex.name);
+const topOf = reps => { const p = String(reps).split("-"); const n = Number(p[p.length-1]); return Number.isFinite(n) ? n : NaN; };
+
+let toastT = null;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+
+/* ---------- Salvataggio sul telefono ---------- */
+const LS_SESS = "allenamenti.v1", LS_PLAN = "programma.v1", LS_TAB = "scheda.v1";
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ toast("Memoria del telefono non disponibile"); return false; } };
+
+const state = {
+  plan: null,
+  sessions: lsGet(LS_SESS) || {},
+  tab: null,
+  editDay: null,
+  pending: null
+};
+try { const p = lsGet(LS_PLAN); state.plan = p ? normalizePlan(p) : null; } catch(e){ state.plan = null; }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+
+const saveSessions = () => lsSet(LS_SESS, state.sessions);
+let shareLink = "", shareDirty = true;
+let shareT = null;
+function savePlan(){
+  lsSet(LS_PLAN, state.plan);
+  shareDirty = true;
+  clearTimeout(shareT);
+  shareT = setTimeout(refreshShareLink, 400);
+}
+
+/* ---------- Programma: validazione ---------- */
+function normalizePlan(o){
+  if (!o || !Array.isArray(o.days)) throw new Error("Questo file non contiene un programma valido.");
+  const seen = new Set();
+  const mkId = v => { let s = String(v || "").replace(/[^\w-]/g, "").slice(0, 24) || uid(); while (seen.has(s)) s = uid(); seen.add(s); return s; };
+  const str = (v, n = 2000) => String(v ?? "").slice(0, n);
+  const int = (v, d, min, max) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+  const days = o.days.slice(0, 14).map((d, i) => ({
+    id: mkId(d && d.id),
+    name: str(d && d.name, 30).trim() || ("Giorno " + (i+1)),
+    title: str(d && d.title, 80),
+    warn: str(d && d.warn, 500),
+    warmup: (Array.isArray(d && d.warmup) ? d.warmup : String((d && d.warmup) || "").split("\n")).map(w => str(w, 200).trim()).filter(Boolean).slice(0, 25),
+    ex: (Array.isArray(d && d.ex) ? d.ex : []).slice(0, 40).map(e => ({
+      id: mkId(e && e.id),
+      name: str(e && e.name, 100).trim() || "Esercizio",
+      sets: int(e && e.sets, 3, 1, 12),
+      reps: str(e && e.reps, 20).trim() || "10",
+      unit: e && e.unit === "sec" ? "sec" : "rip",
+      side: str(e && e.side, 30),
+      rest: int(e && e.rest, 60, 0, 900),
+      how: str(e && e.how),
+      video: str(e && (e.video ?? e.q), 300)
+    }))
+  }));
+  if (!days.length) throw new Error("Il programma non ha nessun giorno.");
+  return { days };
+}
+const newEx = () => ({ id: uid(), name: "Nuovo esercizio", sets: 3, reps: "10", unit: "rip", side: "", rest: 60, how: "", video: "" });
+const newDay = n => ({ id: uid(), name: "Giorno " + n, title: "", warn: "", warmup: [], ex: [newEx()] });
+const dayById = id => state.plan && state.plan.days.find(d => d.id === id);
+
+/* ---------- Dati delle sessioni ---------- */
+const sessionId = dayId => todayISO() + "-" + dayId;
+function ensureSession(day){
+  const id = sessionId(day.id);
+  if (!state.sessions[id]) state.sessions[id] = { day: day.id, date: todayISO(), ex: {}, notes: "", updated: Date.now() };
+  const s = state.sessions[id];
+  s.dayName = day.name; s.title = day.title;
+  return s;
+}
+function ensureEx(sess, ex){
+  if (!sess.ex[ex.id]) sess.ex[ex.id] = { sets: [], band: "" };
+  const e = sess.ex[ex.id];
+  e.name = ex.name; e.unit = ex.unit;
+  while (e.sets.length < ex.sets) e.sets.push({ r: "", d: false });
+  return e;
+}
+function touch(id){ if (state.sessions[id]) state.sessions[id].updated = Date.now(); saveSessions(); }
+function hasData(e){ return e && ((e.sets || []).some(s => s.r !== "" || s.d) || (e.band || "").trim()); }
+function sessHasData(s){ return s && (Object.values(s.ex || {}).some(hasData) || (s.notes || "").trim()); }
+function lastFor(dayId, exId, currentId){
+  const ids = Object.keys(state.sessions).filter(id => id < currentId && state.sessions[id].day === dayId).sort().reverse();
+  for (const id of ids) { const e = state.sessions[id].ex && state.sessions[id].ex[exId]; if (hasData(e)) return { id, e }; }
+  return null;
+}
+function sessLabel(s){
+  const d = dayById(s.day);
+  const name = d ? d.name : (s.dayName || s.day);
+  const title = d ? d.title : (s.title || "");
+  return name + (title ? " · " + title : "");
+}
+function sessRows(s){
+  // esercizi in ordine di programma, poi eventuali esercizi non più presenti
+  const d = dayById(s.day);
+  const order = d ? d.ex.map(e => e.id) : [];
+  const ids = Object.keys(s.ex || {}).filter(id => hasData(s.ex[id]));
+  ids.sort((a, b) => { const ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+  return ids.map(id => {
+    const e = s.ex[id], pe = d && d.ex.find(x => x.id === id);
+    return { name: (pe && pe.name) || e.name || id, unit: (pe && pe.unit) || e.unit || "rip", e };
+  });
+}
+const historyIds = () => Object.keys(state.sessions).filter(id => sessHasData(state.sessions[id]));
+
+/* ---------- Render ---------- */
+function renderNav(){
+  const nav = $("#tabs");
+  if (!state.plan) { nav.innerHTML = ""; nav.hidden = true; return; }
+  nav.hidden = false;
+  nav.innerHTML = state.plan.days.map(d => `<a href="#g-${esc(d.id)}" data-tab="${esc(d.id)}">${esc(d.name)}</a>`).join("")
+    + `<a href="#storico" data-tab="sto">Storico</a><a href="#programma" data-tab="prog" aria-label="Programma">⚙︎ Programma</a>`;
+  nav.querySelectorAll("a").forEach(a => a.classList.toggle("on", a.dataset.tab === state.tab));
+  const on = nav.querySelector("a.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+function render(){
+  renderNav();
+  const v = $("#view");
+  const onDay = !!(state.plan && dayById(state.tab)) && !state.pending;
+  $("#timer").classList.toggle("hidden", !onDay && $("#timer").classList.contains("idle"));
+  if (state.pending) v.innerHTML = renderImport();
+  else if (!state.plan) v.innerHTML = renderWelcome();
+  else if (state.tab === "sto") v.innerHTML = renderHistory();
+  else if (state.tab === "prog") v.innerHTML = state.editDay && dayById(state.editDay) ? renderDayEditor(dayById(state.editDay)) : renderPlan();
+  else v.innerHTML = renderDay(dayById(state.tab));
+}
+
+function renderWelcome(){
+  return `<section class="welcome">
+    <h2 class="pagehead">Benvenuto</h2>
+    <p>Qui segni serie, ripetizioni e note di ogni allenamento. Tutto resta salvato su questo telefono. Per iniziare scegli un programma:</p>
+    <div class="btns col">
+      <button type="button" class="btn primary" data-act="create">Crea il mio programma</button>
+      <button type="button" class="btn" data-act="use-example">Usa il programma di esempio (Lunedì e Martedì)</button>
+      <button type="button" class="btn" data-act="import">Importa un programma o un backup</button>
+    </div>
+    <p class="help">Se qualcuno ti ha mandato un link di condivisione, aprilo e il programma verrà proposto in automatico.</p>
+  </section>`;
+}
+
+function renderDay(day){
+  const id = sessionId(day.id), s = state.sessions[id];
+  const total = day.ex.reduce((n, e) => n + e.sets, 0);
+  const done = s ? day.ex.reduce((n, e) => n + ((s.ex[e.id] && s.ex[e.id].sets) || []).slice(0, e.sets).filter(x => x.d).length, 0) : 0;
+  let h = `<section class="dayhead">
+    <h2>${esc(day.name)}${day.title ? " · " + esc(day.title) : ""}</h2>
+    <div class="meta">Oggi ${esc(fmtDate(todayISO()))} · ${done} serie su ${total} completate</div>
+    <div class="progress" aria-hidden="true"><i style="width:${total ? Math.round(done/total*100) : 0}%"></i></div>
+    ${day.warn.trim() ? `<div class="warn">${esc(day.warn)}</div>` : ""}
+  </section>`;
+  if (day.warmup.length) h += `<div class="card"><div class="num">Riscaldamento</div><ul class="plain">${day.warmup.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>`;
+  if (!day.ex.length) return h + `<div class="empty">Nessun esercizio in questo giorno.<br><br><button type="button" class="btn" data-act="goto-edit" data-day="${esc(day.id)}">Aggiungi esercizi</button></div>`;
+  h += `<div class="section-t">Esercizi</div><div class="list">`;
+  day.ex.forEach((ex, idx) => {
+    const cur = s && s.ex[ex.id];
+    const last = lastFor(day.id, ex.id, id);
+    const sec = ex.unit === "sec";
+    const top = topOf(ex.reps);
+    let ready = false;
+    if (last && Number.isFinite(top)) {
+      const ls = last.e.sets.slice(0, ex.sets);
+      ready = ls.length >= ex.sets && ls.every(x => Number(x.r) >= top);
+    }
+    const lastTxt = last ? `Ultima volta (${esc(fmtDate(last.id.slice(0,10)))}): <b>${esc(last.e.sets.slice(0, Math.max(ex.sets, 1)).map(x => x.r || "–").join(" · "))}</b>${last.e.band ? " · " + esc(last.e.band) : ""}` : "Prima volta: parti dal minimo del range.";
+    h += `<article class="card">
+      <div class="exhead"><div><div class="num">${String(idx+1).padStart(2,"0")}</div><h3>${esc(ex.name)}</h3></div></div>
+      <div class="chips">
+        <span class="chip">${ex.sets} × ${esc(ex.reps)}${sec ? " sec" : ""}${ex.side ? " " + esc(ex.side) : ""}</span>
+        ${ex.rest ? `<button type="button" class="chip rest" data-rest="${ex.rest}" data-name="${esc(ex.name)}">▶ Recupero ${esc(fmtRest(ex.rest))}</button>` : ""}
+        ${ready ? `<span class="chip ready">Pronto a progredire</span>` : ""}
+      </div>
+      <div class="last">${lastTxt}${ready ? " Rendilo più difficile e riparti dal minimo." : ""}</div>
+      <details class="how"><summary>Come si fa</summary><p>${ex.how ? esc(ex.how) + " " : ""}<a href="${esc(videoUrl(ex))}" target="_blank" rel="noopener">Guarda un video</a></p></details>
+      <div class="sets">`;
+    for (let i = 0; i < ex.sets; i++) {
+      const st = (cur && cur.sets[i]) || { r: "", d: false };
+      const ph = last && last.e.sets[i] && last.e.sets[i].r ? last.e.sets[i].r : ex.reps;
+      h += `<div class="set ${st.d ? "is-done" : ""}">
+        <span class="n">${i+1}</span>
+        <input type="text" inputmode="numeric" autocomplete="off" aria-label="${esc(ex.name)}, serie ${i+1}, ${sec ? "secondi" : "ripetizioni"}" placeholder="${esc(ph)} ${sec ? "sec" : "rip"}" value="${esc(st.r)}" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-i="${i}">
+        <button type="button" class="done" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-i="${i}" aria-pressed="${st.d ? "true" : "false"}" aria-label="Serie ${i+1} fatta, avvia recupero">✓</button>
+      </div>`;
+    }
+    h += `</div>
+      <div><label class="sm" for="b-${esc(day.id)}-${esc(ex.id)}">Elastico, peso o variante usata</label>
+      <input class="inp" id="b-${esc(day.id)}-${esc(ex.id)}" type="text" autocomplete="off" placeholder="${esc(last && last.e.band ? last.e.band : "es. elastico rosso, piedi su sedia")}" value="${esc(cur ? cur.band : "")}" data-day="${esc(day.id)}" data-band="${esc(ex.id)}"></div>
+    </article>`;
+  });
+  h += `</div>
+  <div class="section-t">Note di oggi</div>
+  <textarea data-day="${esc(day.id)}" data-notes="1" aria-label="Note di oggi" placeholder="Come ti sei sentito, cosa cambiare la prossima volta…">${esc(s ? s.notes : "")}</textarea>
+  <details class="how card" style="margin-top:14px"><summary>Come progredire</summary>
+    <p>Quando completi tutte le serie al massimo del range, rendi l'esercizio più difficile e riparti dal minimo: elastico più duro, più peso, discesa più lenta o una variante più difficile.</p></details>`;
+  return h;
+}
+
+function renderHistory(){
+  const ids = historyIds().sort().reverse();
+  let h = `<div class="section-t">Esporta</div>
+    <div class="btns two">
+      <button type="button" class="btn" data-act="exp-txt">Scarica storico (.txt)</button>
+      <button type="button" class="btn" data-act="backup">Backup completo</button>
+    </div>`;
+  if (!ids.length) return h + `<div class="empty">Nessun allenamento salvato. Apri un giorno e segna la prima serie.</div>`;
+  return h + `<div class="section-t">Allenamenti salvati (${ids.length})</div><div class="hist">` + ids.map(id => {
+    const s = state.sessions[id];
+    const rows = sessRows(s).map(r => `<div class="row"><span>${esc(r.name)}</span><span>${esc(r.e.sets.map(x => x.r || "–").join(" · "))}${r.unit === "sec" ? " sec" : ""}${r.e.band ? "<br>" + esc(r.e.band) : ""}</span></div>`).join("");
+    return `<article class="card"><div class="exhead"><div><div class="num">${esc(fmtDate(s.date))}</div><h3>${esc(sessLabel(s))}</h3></div>
+      <button type="button" class="btn danger" data-act="del-sess" data-id="${esc(id)}">Elimina</button></div>
+      ${rows}${(s.notes || "").trim() ? `<div class="last">${esc(s.notes)}</div>` : ""}</article>`;
+  }).join("") + `</div>`;
+}
+
+function renderPlan(){
+  const days = state.plan.days;
+  let h = `<h2 class="pagehead">Il tuo programma</h2>
+  <p class="help">Le modifiche si salvano da sole su questo telefono. Lo storico resta anche se cambi o elimini esercizi.</p>
+  <div class="section-t">Giorni di allenamento</div><div class="list">`;
+  days.forEach((d, i) => {
+    h += `<div class="card"><div class="dayrow">
+      <div class="info"><b>${esc(d.name)}</b><span>${esc(d.title || "Senza titolo")} · ${d.ex.length} esercizi</span></div>
+      <button type="button" class="btn sq" data-act="move-day" data-id="${esc(d.id)}" data-dir="-1" aria-label="Sposta su" ${i === 0 ? "disabled" : ""}>↑</button>
+      <button type="button" class="btn sq" data-act="move-day" data-id="${esc(d.id)}" data-dir="1" aria-label="Sposta giù" ${i === days.length-1 ? "disabled" : ""}>↓</button>
+      <button type="button" class="btn" data-act="edit-day" data-id="${esc(d.id)}">Modifica</button>
+    </div></div>`;
+  });
+  h += `</div>
+  <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" data-act="add-day">+ Aggiungi giorno</button></div>
+
+  <div class="section-t">Condividi il programma</div>
+  <div class="card">
+    <p class="help">Il link contiene solo gli esercizi, non i tuoi allenamenti. Chi lo apre può importarli nella sua app.</p>
+    <div class="btns two">
+      <button type="button" class="btn" data-act="share">Condividi link</button>
+      <button type="button" class="btn" data-act="exp-plan">Esporta file</button>
+    </div>
+  </div>
+
+  <div class="section-t">Backup e importazione</div>
+  <div class="card">
+    <p class="help">Il backup contiene programma e storico: salvalo ogni tanto, e usalo se cambi telefono. "Importa" accetta sia un programma sia un backup.</p>
+    <div class="btns two">
+      <button type="button" class="btn" data-act="backup">Backup completo</button>
+      <button type="button" class="btn" data-act="import">Importa file</button>
+    </div>
+    <button type="button" class="btn" data-act="exp-txt">Scarica storico (.txt)</button>
+  </div>`;
+  return h;
+}
+
+function renderDayEditor(d){
+  const i = state.plan.days.indexOf(d);
+  const f = (label, field, val, attrs = "") => `<div><label class="sm">${label}</label><input class="inp" type="text" autocomplete="off" data-pf="${field}" data-pday="${esc(d.id)}" value="${esc(val)}" ${attrs}></div>`;
+  let h = `<div class="btns" style="margin:4px 0 10px"><button type="button" class="btn" data-act="back">← Tutti i giorni</button></div>
+  <h2 class="pagehead">Modifica giorno ${i+1}</h2>
+  <div class="card">
+    <div class="grid2">
+      ${f("Nome della scheda", "name", d.name, 'maxlength="30" placeholder="es. Lunedì, Giorno A"')}
+      ${f("Titolo", "title", d.title, 'maxlength="80" placeholder="es. Gambe e core"')}
+    </div>
+    <div><label class="sm">Nota in evidenza (facoltativa)</label><textarea data-pf="warn" data-pday="${esc(d.id)}" style="min-height:60px" placeholder="es. Domani partita: tieni 2-3 ripetizioni di riserva">${esc(d.warn)}</textarea></div>
+    <div><label class="sm">Riscaldamento, una voce per riga (facoltativo)</label><textarea data-pf="warmup" data-pday="${esc(d.id)}" placeholder="2 min di saltelli&#10;10 squat lenti">${esc(d.warmup.join("\n"))}</textarea></div>
+  </div>
+  <div class="section-t">Esercizi (${d.ex.length})</div><div class="list">`;
+  d.ex.forEach((ex, j) => {
+    const a = `data-pday="${esc(d.id)}" data-pex="${esc(ex.id)}"`;
+    h += `<div class="card excard">
+      <div class="dayrow"><div class="info"><div class="num">${String(j+1).padStart(2,"0")}</div></div>
+        <button type="button" class="btn sq" data-act="move-ex" data-day="${esc(d.id)}" data-id="${esc(ex.id)}" data-dir="-1" aria-label="Sposta su" ${j === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" class="btn sq" data-act="move-ex" data-day="${esc(d.id)}" data-id="${esc(ex.id)}" data-dir="1" aria-label="Sposta giù" ${j === d.ex.length-1 ? "disabled" : ""}>↓</button>
+        <button type="button" class="btn danger" data-act="del-ex" data-day="${esc(d.id)}" data-id="${esc(ex.id)}">Elimina</button>
+      </div>
+      <div><label class="sm">Nome</label><input class="inp" type="text" autocomplete="off" maxlength="100" data-pf="name" ${a} value="${esc(ex.name)}"></div>
+      <div class="grid3">
+        <div><label class="sm">Serie</label><input class="inp" type="number" inputmode="numeric" min="1" max="12" data-pf="sets" ${a} value="${ex.sets}"></div>
+        <div><label class="sm">Ripetizioni</label><input class="inp" type="text" autocomplete="off" maxlength="20" placeholder="8-12" data-pf="reps" ${a} value="${esc(ex.reps)}"></div>
+        <div><label class="sm">Misura</label><select class="inp" data-pf="unit" ${a}><option value="rip" ${ex.unit === "rip" ? "selected" : ""}>ripetizioni</option><option value="sec" ${ex.unit === "sec" ? "selected" : ""}>secondi</option></select></div>
+      </div>
+      <div class="grid2">
+        <div><label class="sm">Recupero (secondi)</label><input class="inp" type="number" inputmode="numeric" min="0" max="900" step="5" data-pf="rest" ${a} value="${ex.rest}"></div>
+        <div><label class="sm">Lato (facoltativo)</label><input class="inp" type="text" autocomplete="off" maxlength="30" placeholder="per gamba" data-pf="side" ${a} value="${esc(ex.side)}"></div>
+      </div>
+      <div><label class="sm">Come si fa (facoltativo)</label><textarea data-pf="how" ${a} style="min-height:64px">${esc(ex.how)}</textarea></div>
+      <div><label class="sm">Video: link, oppure parole da cercare su YouTube</label><input class="inp" type="text" autocomplete="off" maxlength="300" placeholder="vuoto = cerca il nome dell'esercizio" data-pf="video" ${a} value="${esc(ex.video)}"></div>
+    </div>`;
+  });
+  h += `</div>
+  <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" data-act="add-ex" data-day="${esc(d.id)}">+ Aggiungi esercizio</button></div>
+  <div class="section-t">Zona pericolosa</div>
+  <div class="card"><p class="help">Gli allenamenti già fatti in questo giorno restano nello storico.</p>
+    <button type="button" class="btn danger" data-act="del-day" data-id="${esc(d.id)}" ${state.plan.days.length <= 1 ? "disabled" : ""}>Elimina questo giorno</button></div>`;
+  return h;
+}
+
+function renderImport(){
+  const p = state.pending;
+  const days = p.plan ? p.plan.days : [];
+  const list = days.map(d => `<li><b>${esc(d.name)}</b>${d.title ? " · " + esc(d.title) : ""} (${d.ex.length} esercizi)</li>`).join("");
+  let h = `<h2 class="pagehead">${p.kind === "backup" ? "Ripristina backup" : "Importa programma"}</h2><div class="card">`;
+  if (p.kind === "backup") {
+    const n = Object.values(p.sessions).filter(sessHasData).length;
+    h += `<p style="margin:0">Il backup contiene <b>${n} allenamenti</b>${days.length ? ` e un programma di ${days.length} giorni:` : "."}</p>${list ? `<ul class="plain">${list}</ul>` : ""}
+      <p class="help">Gli allenamenti vengono uniti a quelli già presenti: non perdi niente.${days.length && state.plan ? " Il programma attuale viene sostituito da quello del backup." : ""}</p>`;
+  } else {
+    h += `<p style="margin:0">Programma con ${days.length} giorni:</p><ul class="plain">${list}</ul>
+      <p class="help">${state.plan ? "Sostituisce il tuo programma attuale. I tuoi allenamenti salvati non vengono toccati." : "Potrai modificarlo quando vuoi dalla scheda Programma."}</p>`;
+  }
+  h += `<div class="btns two"><button type="button" class="btn" data-act="imp-cancel">Annulla</button>
+    <button type="button" class="btn primary" data-act="imp-confirm">${p.kind === "backup" ? "Ripristina" : (state.plan ? "Sostituisci" : "Importa")}</button></div></div>`;
+  return h;
+}
+
+/* ---------- Export / import ---------- */
+function sessionsTxt(){
+  const ids = historyIds().sort();
+  const lines = ["ALLENAMENTI", "Esportato il " + fmtDateLong(todayISO()) + " · " + ids.length + " allenamenti", ""];
+  ids.forEach(id => {
+    const s = state.sessions[id];
+    lines.push("=".repeat(44));
+    lines.push(fmtDateLong(s.date).toUpperCase() + " · " + sessLabel(s));
+    lines.push("=".repeat(44));
+    sessRows(s).forEach(r => {
+      lines.push("- " + r.name + ": " + r.e.sets.map(x => x.r || "–").join(" · ") + (r.unit === "sec" ? " sec" : " rip") + (r.e.band ? "  [" + r.e.band.trim() + "]" : ""));
+    });
+    if ((s.notes || "").trim()) lines.push("Note: " + s.notes.trim().replace(/\n+/g, " / "));
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+async function giveFile(name, text, mime){
+  const blob = new Blob([text], { type: mime });
+  const touchDev = window.matchMedia && matchMedia("(pointer:coarse)").matches;
+  try {
+    if (touchDev && navigator.canShare) {
+      const file = new File([blob], name, { type: mime });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    }
+  } catch(e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast("File salvato: " + name);
+}
+const stamp = () => todayISO();
+
+// Link di condivisione: programma compresso nel link (#importa=...)
+const b64u = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64u = str => { const s = atob(str.replace(/-/g, "+").replace(/_/g, "/")); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+async function encodePlan(p){
+  const json = JSON.stringify(p);
+  if (window.CompressionStream) {
+    try {
+      const st = new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return "z" + b64u(new Uint8Array(await new Response(st).arrayBuffer()));
+    } catch(e){}
+  }
+  return "j" + b64u(new TextEncoder().encode(json));
+}
+async function decodePlan(code){
+  const kind = code[0], bytes = unb64u(code.slice(1));
+  if (kind === "z") {
+    if (!window.DecompressionStream) throw new Error("Questo browser è troppo vecchio per aprire il link. Fatti mandare il file del programma.");
+    const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return JSON.parse(await new Response(st).text());
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+const baseUrl = () => location.href.split("#")[0];
+async function refreshShareLink(){
+  if (!state.plan) { shareLink = ""; return; }
+  const snap = JSON.stringify(state.plan);
+  try {
+    const link = baseUrl() + "#importa=" + await encodePlan(state.plan);
+    if (JSON.stringify(state.plan) === snap) { shareLink = link; shareDirty = false; }
+  } catch(e){}
+}
+async function sharePlan(){
+  // se il programma è appena cambiato, crea subito un link non compresso (sempre aggiornato)
+  if (shareDirty || !shareLink) shareLink = baseUrl() + "#importa=j" + b64u(new TextEncoder().encode(JSON.stringify(state.plan)));
+  if (navigator.share) {
+    try { await navigator.share({ title: "Il mio programma di allenamento", text: "Apri il link per importare il mio programma nell'app Allenamento:", url: shareLink }); return; }
+    catch(e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(shareLink); toast("Link copiato: incollalo dove vuoi"); }
+  catch(e) { window.prompt("Copia questo link:", shareLink); }
+}
+
+function readImport(obj){
+  if (obj && obj.sessions && typeof obj.sessions === "object") {
+    const sessions = {};
+    for (const [id, s] of Object.entries(obj.sessions)) {
+      if (s && typeof s === "object" && typeof s.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) && s.ex && typeof s.ex === "object") sessions[id] = s;
+    }
+    return { kind: "backup", sessions, plan: obj.plan ? normalizePlan(obj.plan) : null };
+  }
+  return { kind: "plan", plan: normalizePlan(obj && obj.plan && obj.plan.days ? obj.plan : obj) };
+}
+$("#file").addEventListener("change", async ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = "";
+  if (!f) return;
+  try { state.pending = readImport(JSON.parse(await f.text())); render(); window.scrollTo(0, 0); }
+  catch(e) { toast(e instanceof SyntaxError ? "Il file non è un programma o un backup di questa app" : e.message); }
+});
+function confirmImport(){
+  const p = state.pending; state.pending = null;
+  if (p.kind === "backup") {
+    let n = 0;
+    for (const [id, s] of Object.entries(p.sessions)) {
+      const cur = state.sessions[id];
+      if (!cur || (s.updated || 0) > (cur.updated || 0)) { state.sessions[id] = s; n++; }
+    }
+    saveSessions();
+    if (p.plan) { state.plan = p.plan; savePlan(); }
+    toast("Backup ripristinato");
+    if (state.plan) go("sto"); else render();
+  } else {
+    state.plan = p.plan; savePlan(); state.editDay = null;
+    toast("Programma importato");
+    go(state.plan.days[0].id);
+  }
+}
+
+/* ---------- Eventi ---------- */
+const view = $("#view");
+function onField(ev){
+  const t = ev.target;
+  if (t.dataset.pf) {               // modifica del programma
+    const d = dayById(t.dataset.pday); if (!d) return;
+    const f = t.dataset.pf, v = t.value;
+    if (t.dataset.pex) {
+      const ex = d.ex.find(x => x.id === t.dataset.pex); if (!ex) return;
+      if (f === "sets") { const n = parseInt(v, 10); if (!Number.isFinite(n)) return; ex.sets = Math.min(12, Math.max(1, n)); }
+      else if (f === "rest") { const n = parseInt(v, 10); ex.rest = Number.isFinite(n) ? Math.min(900, Math.max(0, n)) : 0; }
+      else if (f === "unit") ex.unit = v === "sec" ? "sec" : "rip";
+      else ex[f] = v;
+    } else {
+      if (f === "warmup") d.warmup = v.split("\n").map(x => x.trim()).filter(Boolean);
+      else d[f] = v;
+      if (f === "name") renderNav();
+    }
+    savePlan();
+    return;
+  }
+  const dayId = t.dataset.day, day = dayId && dayById(dayId);
+  if (!day) return;
+  const sess = ensureSession(day);
+  if (t.dataset.notes) sess.notes = t.value;
+  else {
+    const ex = day.ex.find(e => e.id === (t.dataset.ex || t.dataset.band)); if (!ex) return;
+    const e = ensureEx(sess, ex);
+    if (t.dataset.band) e.band = t.value; else e.sets[Number(t.dataset.i)].r = t.value.trim();
+  }
+  touch(sessionId(day.id));
+}
+view.addEventListener("input", onField);
+view.addEventListener("change", ev => { if (ev.target.tagName === "SELECT") onField(ev); });
+// a fine modifica, i campi vuoti del programma tornano a un valore valido
+view.addEventListener("focusout", ev => {
+  const t = ev.target;
+  if (t.dataset && t.dataset.pf && t.dataset.pex) {
+    const d = dayById(t.dataset.pday), ex = d && d.ex.find(x => x.id === t.dataset.pex); if (!ex) return;
+    const f = t.dataset.pf;
+    if (f === "name" && !ex.name.trim()) { ex.name = "Esercizio"; t.value = ex.name; savePlan(); }
+    if (f === "reps" && !ex.reps.trim()) { ex.reps = "10"; t.value = ex.reps; savePlan(); }
+    if (f === "sets") t.value = ex.sets;
+    if (f === "rest") t.value = ex.rest;
+  }
+  if (t.dataset && t.dataset.pf === "name" && !t.dataset.pex) {
+    const d = dayById(t.dataset.pday); if (d && !d.name.trim()) { d.name = "Giorno " + (state.plan.days.indexOf(d) + 1); t.value = d.name; savePlan(); renderNav(); }
+  }
+});
+
+let armKey = null;
+function armed(b, key){
+  if (armKey !== key) {
+    armKey = key; b.textContent = "Tocca di nuovo per confermare"; b.classList.add("confirm");
+    setTimeout(() => { if (armKey === key) { armKey = null; render(); } }, 3500);
+    return false;
+  }
+  armKey = null; return true;
+}
+const move = (arr, i, dir) => { const j = i + dir; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
+
+view.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+
+  if (b.dataset.rest) { unlockAudio(); startTimer(Number(b.dataset.rest), b.dataset.name); return; }
+  if (b.classList.contains("done")) {
+    unlockAudio();
+    const day = dayById(b.dataset.day), ex = day && day.ex.find(e => e.id === b.dataset.ex), i = Number(b.dataset.i);
+    if (!ex) return;
+    const e = ensureEx(ensureSession(day), ex);
+    e.sets[i].d = !e.sets[i].d;
+    touch(sessionId(day.id));
+    if (e.sets[i].d && ex.rest) startTimer(ex.rest, ex.name + " · serie " + (i+1) + " fatta");
+    render();
+    return;
+  }
+  if (!act) return;
+  const P = state.plan;
+  switch (act) {
+    case "create": state.plan = { days: [newDay(1)] }; state.plan.days[0].name = "Giorno A"; savePlan(); state.editDay = state.plan.days[0].id; go("prog"); break;
+    case "use-example": state.plan = normalizePlan(JSON.parse(JSON.stringify(EXAMPLE_PLAN))); savePlan(); go(state.plan.days[0].id); break;
+    case "import": $("#file").click(); break;
+    case "imp-cancel": state.pending = null; render(); break;
+    case "imp-confirm": confirmImport(); break;
+    case "exp-txt":
+      if (!historyIds().length) { toast("Non ci sono ancora allenamenti da esportare"); break; }
+      giveFile("allenamenti-" + stamp() + ".txt", sessionsTxt(), "text/plain"); break;
+    case "backup": giveFile("allenamento-backup-" + stamp() + ".json", JSON.stringify({ app: "allenamento", tipo: "backup", esportato: new Date().toISOString(), plan: P, sessions: state.sessions }, null, 1), "application/json"); break;
+    case "exp-plan": giveFile("programma-" + stamp() + ".json", JSON.stringify({ app: "allenamento", tipo: "programma", plan: P }, null, 1), "application/json"); break;
+    case "share": sharePlan(); break;
+    case "del-sess":
+      if (!armed(b, "s" + b.dataset.id)) break;
+      delete state.sessions[b.dataset.id]; saveSessions(); render(); break;
+    case "add-day": { const d = newDay(P.days.length + 1); P.days.push(d); savePlan(); state.editDay = d.id; render(); window.scrollTo(0, 0); break; }
+    case "edit-day": state.editDay = b.dataset.id; render(); window.scrollTo(0, 0); break;
+    case "goto-edit": state.editDay = b.dataset.day; go("prog"); break;
+    case "back": state.editDay = null; render(); window.scrollTo(0, 0); break;
+    case "move-day": { const i = P.days.findIndex(d => d.id === b.dataset.id); move(P.days, i, Number(b.dataset.dir)); savePlan(); render(); break; }
+    case "del-day": {
+      if (!armed(b, "d" + b.dataset.id)) break;
+      P.days = P.days.filter(d => d.id !== b.dataset.id); savePlan(); state.editDay = null; render(); window.scrollTo(0, 0); break;
+    }
+    case "add-ex": { const d = dayById(b.dataset.day); d.ex.push(newEx()); savePlan(); render();
+      const inputs = view.querySelectorAll('.excard input[data-pf="name"]'); const last = inputs[inputs.length - 1];
+      if (last) { last.scrollIntoView({ block: "center" }); last.focus(); last.select(); } break; }
+    case "move-ex": { const d = dayById(b.dataset.day); const i = d.ex.findIndex(x => x.id === b.dataset.id); move(d.ex, i, Number(b.dataset.dir)); savePlan(); render(); break; }
+    case "del-ex": {
+      if (!armed(b, "e" + b.dataset.id)) break;
+      const d = dayById(b.dataset.day); d.ex = d.ex.filter(x => x.id !== b.dataset.id); savePlan(); render(); break;
+    }
+  }
+});
+
+/* ---------- Timer di recupero ---------- */
+let actx = null, tEnd = 0, tTotal = 0, tTick = null, tHide = null;
+function unlockAudio(){
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e){}
+}
+function beep(){
+  try {
+    if (!actx) return;
+    [0, .22, .44].forEach((off, k) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = k === 2 ? 1175 : 880; o.connect(g); g.connect(actx.destination);
+      const t0 = actx.currentTime + off;
+      g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.35, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .18);
+      o.start(t0); o.stop(t0 + .2);
+    });
+  } catch(e){}
+  try { navigator.vibrate && navigator.vibrate([200,100,200]); } catch(e){}
+}
+const timerEl = $("#timer");
+function startTimer(sec, label){
+  clearTimeout(tHide);
+  tTotal = sec; tEnd = Date.now() + sec*1000;
+  $("#tLabel").textContent = "Recupero · " + label;
+  timerEl.classList.remove("idle","end");
+  clearInterval(tTick); tTick = setInterval(tick, 250); tick();
+}
+function tick(){
+  const left = Math.max(0, Math.ceil((tEnd - Date.now())/1000));
+  $("#tClock").textContent = Math.floor(left/60) + ":" + String(left%60).padStart(2,"0");
+  $("#tBar").style.width = (tTotal ? left/tTotal*100 : 0) + "%";
+  if (left <= 0) {
+    clearInterval(tTick); tTick = null;
+    timerEl.classList.add("end"); $("#tLabel").textContent = "Via, prossima serie!";
+    beep();
+    tHide = setTimeout(setIdle, 5000);
+  }
+}
+$("#tPlus").addEventListener("click", () => { if (!tTick) return; tEnd += 15000; tTotal += 15; tick(); });
+$("#tMinus").addEventListener("click", () => { if (!tTick) return; tEnd = Math.max(Date.now(), tEnd - 15000); tick(); });
+function setIdle(){ clearTimeout(tHide); clearInterval(tTick); tTick = null; timerEl.classList.remove("end"); timerEl.classList.add("idle"); $("#tLabel").textContent = "Timer di recupero"; $("#tClock").textContent = "Tocca ✓ alla fine di ogni serie"; }
+$("#tSkip").addEventListener("click", setIdle);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && tTick) tick(); });
+
+/* ---------- Navigazione ---------- */
+const hashFor = tab => tab === "sto" ? "#storico" : tab === "prog" ? "#programma" : "#g-" + tab;
+function defaultTab(){
+  const saved = lsGet(LS_TAB);
+  if (saved && (saved === "sto" || saved === "prog" || dayById(saved))) return saved;
+  return state.plan ? state.plan.days[0].id : null;
+}
+function fromHash(){
+  const h = decodeURIComponent((location.hash || "").slice(1));
+  if (h === "storico") return "sto";
+  if (h === "programma") return "prog";
+  if (h.startsWith("g-") && dayById(h.slice(2))) return h.slice(2);
+  return defaultTab();
+}
+function go(tab){
+  state.tab = tab;
+  if (tab !== "prog") state.editDay = null;
+  if (tab) lsSet(LS_TAB, tab);
+  const h = tab ? hashFor(tab) : "";
+  if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", () => { if (checkImportLink()) return; const t = fromHash(); if (t !== state.tab) { state.tab = t; if (t !== "prog") state.editDay = null; if (t) lsSet(LS_TAB, t); render(); window.scrollTo(0, 0); } });
+
+function checkImportLink(){
+  const h = location.hash || "";
+  if (!h.startsWith("#importa=")) return false;
+  const code = h.slice(9);
+  history.replaceState(null, "", location.pathname + location.search);
+  decodePlan(code).then(obj => { state.pending = { kind: "plan", plan: normalizePlan(obj) }; render(); window.scrollTo(0, 0); })
+    .catch(e => { toast(e && e.message && !(e instanceof SyntaxError) ? e.message : "Il link del programma non è valido"); render(); });
+  return true;
+}
+
+state.tab = state.plan ? fromHash() : null;
+checkImportLink();
+render();
+refreshShareLink();
+
+/* ---------- Funzionamento offline (quando è pubblicata su un sito) ---------- */
+if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude/.test(location.hostname)) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
