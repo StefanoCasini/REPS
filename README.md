@@ -29,10 +29,16 @@ Aprila sempre dall'icona: così i dati sono più al sicuro e l'app si apre a sch
 - **Usa il programma di esempio:** carica Lunedì e Martedì (gambe/schiena/core e petto/spalle/braccia), poi lo modifichi come vuoi.
 - **Importa:** carica un programma o un backup da file.
 
+## Durante l'allenamento
+
+- I giorni (Lunedì, Giorno A…) sono solo schede: puoi farli quando vuoi.
+- Tocca ✓ a fine serie per far partire il recupero. Negli esercizi a tempo (es. plank) c'è anche ▶, che conta la durata della serie, la segna fatta e avvia il recupero.
+- A fine allenamento tocca **Concludi allenamento**: finisce nello storico con la data del giorno in cui l'hai fatto. Se te ne dimentichi si chiude da solo dopo 8 ore.
+- Il volume del suono a fine timer si regola in **⚙︎ Programma → Impostazioni**.
+
 ## Condividere un programma con un amico
 
-Scheda **Programma → Condividi link**: mandalo su WhatsApp. Chi lo apre vede il programma e sceglie se importarlo. Il link contiene solo gli esercizi, mai lo storico.
-In alternativa: **Esporta file** e l'altro lo carica con **Importa file**.
+Scheda **Programma → Condividi programma**: manda il file su WhatsApp, Telegram o via mail. Chi lo riceve lo salva e lo carica con **Importa file**. Il file contiene solo gli esercizi, mai lo storico.
 
 ## Backup e storico
 
