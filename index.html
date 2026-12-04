@@ -82,6 +82,8 @@ details.how a{color:var(--accent)}
 .set input::placeholder,.inp::placeholder,textarea::placeholder{color:#59616c}
 select.inp{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
 .done{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);font:inherit;font-size:20px;cursor:pointer}
+.set.timed{grid-template-columns:34px 1fr 52px 52px}
+.play{min-height:44px;border-radius:10px;border:1px solid rgba(255,122,31,.45);background:var(--accent-soft);color:var(--accent);font:inherit;font-size:16px;cursor:pointer}
 .set.is-done input{border-color:rgba(63,191,127,.45)}
 .set.is-done .done{background:var(--good);border-color:var(--good);color:#06150d}
 label.sm{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
@@ -133,6 +135,9 @@ ul.plain li{margin:2px 0}
 .timer .bar{grid-column:1 / -1;height:4px;background:var(--surface2);border-radius:9px;overflow:hidden;margin-top:6px}
 .timer .bar i{display:block;height:100%;background:var(--accent)}
 .timer.end .bar i{background:var(--good)}
+.timer.work .clock{color:var(--text)}
+.timer.work .bar i{background:var(--text)}
+.range{width:100%;accent-color:var(--accent);min-height:36px}
 .timer.hidden{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -232,10 +237,15 @@ const state = {
   sessions: lsGet(LS_SESS) || {},
   tab: null,
   editDay: null,
-  pending: null
+  pending: null,
+  paste: false,
+  error: null
 };
 try { const p = lsGet(LS_PLAN); state.plan = p ? normalizePlan(p) : null; } catch(e){ state.plan = null; }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+for (const s of Object.values(state.sessions)) if (s && s.open === undefined) s.open = s.date === todayISO();
+const LS_SET = "impostazioni.v1";
+const settings = Object.assign({ vol: 0.6 }, lsGet(LS_SET) || {});
 
 const saveSessions = () => lsSet(LS_SESS, state.sessions);
 let shareLink = "", shareDirty = true;
@@ -279,15 +289,40 @@ const newEx = () => ({ id: uid(), name: "Nuovo esercizio", sets: 3, reps: "10", 
 const newDay = n => ({ id: uid(), name: "Giorno " + n, title: "", warn: "", warmup: [], ex: [newEx()] });
 const dayById = id => state.plan && state.plan.days.find(d => d.id === id);
 
-/* ---------- Dati delle sessioni ---------- */
-const sessionId = dayId => todayISO() + "-" + dayId;
-function ensureSession(day){
-  const id = sessionId(day.id);
-  if (!state.sessions[id]) state.sessions[id] = { day: day.id, date: todayISO(), ex: {}, notes: "", updated: Date.now() };
-  const s = state.sessions[id];
-  s.dayName = day.name; s.title = day.title;
-  return s;
+/* ---------- Dati delle sessioni ----------
+   Ogni giorno del programma ha al massimo un allenamento "in corso" (open).
+   La data salvata è quella del giorno in cui l'allenamento viene svolto
+   (si aggiorna a ogni modifica e alla conclusione), non il nome del giorno. */
+const STALE_MS = 8 * 3600 * 1000;   // dopo 8 ore senza modifiche l'allenamento si chiude da solo
+function activeKey(dayId){
+  let best = null;
+  for (const [k, s] of Object.entries(state.sessions))
+    if (s && s.open && s.day === dayId && (!best || (s.updated || 0) > (state.sessions[best].updated || 0))) best = k;
+  return best;
 }
+function ensureSession(day){
+  let k = activeKey(day.id);
+  if (!k) {
+    k = todayISO() + "-" + day.id;
+    while (state.sessions[k]) k = todayISO() + "-" + day.id + "-" + uid().slice(0, 4);
+    state.sessions[k] = { day: day.id, date: todayISO(), ex: {}, notes: "", updated: Date.now(), open: true };
+  }
+  const s = state.sessions[k];
+  s.dayName = day.name; s.title = day.title;
+  return { k, s };
+}
+function closeStale(){
+  let changed = false;
+  for (const [k, s] of Object.entries(state.sessions)) {
+    if (s && s.open && Date.now() - (s.updated || 0) > STALE_MS) {
+      if (sessHasData(s)) s.open = false; else delete state.sessions[k];
+      changed = true;
+    }
+  }
+  if (changed) saveSessions();
+  return changed;
+}
+const bySessDate = (a, b) => (String(a[1].date)).localeCompare(String(b[1].date)) || ((a[1].updated || 0) - (b[1].updated || 0));
 function ensureEx(sess, ex){
   if (!sess.ex[ex.id]) sess.ex[ex.id] = { sets: [], band: "" };
   const e = sess.ex[ex.id];
@@ -295,12 +330,12 @@ function ensureEx(sess, ex){
   while (e.sets.length < ex.sets) e.sets.push({ r: "", d: false });
   return e;
 }
-function touch(id){ if (state.sessions[id]) state.sessions[id].updated = Date.now(); saveSessions(); }
+function touch(k){ const s = state.sessions[k]; if (s) { s.updated = Date.now(); if (s.open) s.date = todayISO(); } saveSessions(); }
 function hasData(e){ return e && ((e.sets || []).some(s => s.r !== "" || s.d) || (e.band || "").trim()); }
 function sessHasData(s){ return s && (Object.values(s.ex || {}).some(hasData) || (s.notes || "").trim()); }
-function lastFor(dayId, exId, currentId){
-  const ids = Object.keys(state.sessions).filter(id => id < currentId && state.sessions[id].day === dayId).sort().reverse();
-  for (const id of ids) { const e = state.sessions[id].ex && state.sessions[id].ex[exId]; if (hasData(e)) return { id, e }; }
+function lastFor(dayId, exId, currentKey){
+  const list = Object.entries(state.sessions).filter(([k, s]) => k !== currentKey && s && s.day === dayId).sort(bySessDate).reverse();
+  for (const [k, s] of list) { const e = s.ex && s.ex[exId]; if (hasData(e)) return { k, date: s.date, e }; }
   return null;
 }
 function sessLabel(s){
@@ -320,7 +355,7 @@ function sessRows(s){
     return { name: (pe && pe.name) || e.name || id, unit: (pe && pe.unit) || e.unit || "rip", e };
   });
 }
-const historyIds = () => Object.keys(state.sessions).filter(id => sessHasData(state.sessions[id]));
+const historyIds = () => Object.entries(state.sessions).filter(([k, s]) => sessHasData(s)).sort(bySessDate).map(([k]) => k);
 
 /* ---------- Render ---------- */
 function renderNav(){
@@ -335,9 +370,11 @@ function renderNav(){
 function render(){
   renderNav();
   const v = $("#view");
-  const onDay = !!(state.plan && dayById(state.tab)) && !state.pending;
+  const onDay = !!(state.plan && dayById(state.tab)) && !state.pending && !state.paste && !state.error;
   $("#timer").classList.toggle("hidden", !onDay && $("#timer").classList.contains("idle"));
-  if (state.pending) v.innerHTML = renderImport();
+  if (state.error) v.innerHTML = renderError();
+  else if (state.paste) v.innerHTML = renderPaste();
+  else if (state.pending) v.innerHTML = renderImport();
   else if (!state.plan) v.innerHTML = renderWelcome();
   else if (state.tab === "sto") v.innerHTML = renderHistory();
   else if (state.tab === "prog") v.innerHTML = state.editDay && dayById(state.editDay) ? renderDayEditor(dayById(state.editDay)) : renderPlan();
@@ -352,18 +389,19 @@ function renderWelcome(){
       <button type="button" class="btn primary" data-act="create">Crea il mio programma</button>
       <button type="button" class="btn" data-act="use-example">Usa il programma di esempio (Lunedì e Martedì)</button>
       <button type="button" class="btn" data-act="import">Importa un programma o un backup</button>
+      <button type="button" class="btn" data-act="paste-open">Incolla un link ricevuto</button>
     </div>
-    <p class="help">Se qualcuno ti ha mandato un link di condivisione, aprilo e il programma verrà proposto in automatico.</p>
+    <p class="help">Se qualcuno ti ha mandato il suo programma, salva il file e usa "Importa".</p>
   </section>`;
 }
 
 function renderDay(day){
-  const id = sessionId(day.id), s = state.sessions[id];
+  const id = activeKey(day.id), s = id ? state.sessions[id] : null;
   const total = day.ex.reduce((n, e) => n + e.sets, 0);
   const done = s ? day.ex.reduce((n, e) => n + ((s.ex[e.id] && s.ex[e.id].sets) || []).slice(0, e.sets).filter(x => x.d).length, 0) : 0;
   let h = `<section class="dayhead">
     <h2>${esc(day.name)}${day.title ? " · " + esc(day.title) : ""}</h2>
-    <div class="meta">Oggi ${esc(fmtDate(todayISO()))} · ${done} serie su ${total} completate</div>
+    <div class="meta">${s && sessHasData(s) ? "Allenamento in corso · " : ""}${done} serie su ${total} completate</div>
     <div class="progress" aria-hidden="true"><i style="width:${total ? Math.round(done/total*100) : 0}%"></i></div>
     ${day.warn.trim() ? `<div class="warn">${esc(day.warn)}</div>` : ""}
   </section>`;
@@ -380,7 +418,7 @@ function renderDay(day){
       const ls = last.e.sets.slice(0, ex.sets);
       ready = ls.length >= ex.sets && ls.every(x => Number(x.r) >= top);
     }
-    const lastTxt = last ? `Ultima volta (${esc(fmtDate(last.id.slice(0,10)))}): <b>${esc(last.e.sets.slice(0, Math.max(ex.sets, 1)).map(x => x.r || "–").join(" · "))}</b>${last.e.band ? " · " + esc(last.e.band) : ""}` : "Prima volta: parti dal minimo del range.";
+    const lastTxt = last ? `Ultima volta (${esc(fmtDate(last.date))}): <b>${esc(last.e.sets.slice(0, Math.max(ex.sets, 1)).map(x => x.r || "–").join(" · "))}</b>${last.e.band ? " · " + esc(last.e.band) : ""}` : "Prima volta: parti dal minimo del range.";
     h += `<article class="card">
       <div class="exhead"><div><div class="num">${String(idx+1).padStart(2,"0")}</div><h3>${esc(ex.name)}</h3></div></div>
       <div class="chips">
@@ -394,9 +432,10 @@ function renderDay(day){
     for (let i = 0; i < ex.sets; i++) {
       const st = (cur && cur.sets[i]) || { r: "", d: false };
       const ph = last && last.e.sets[i] && last.e.sets[i].r ? last.e.sets[i].r : ex.reps;
-      h += `<div class="set ${st.d ? "is-done" : ""}">
+      h += `<div class="set ${st.d ? "is-done" : ""}${sec ? " timed" : ""}">
         <span class="n">${i+1}</span>
         <input type="text" inputmode="numeric" autocomplete="off" aria-label="${esc(ex.name)}, serie ${i+1}, ${sec ? "secondi" : "ripetizioni"}" placeholder="${esc(ph)} ${sec ? "sec" : "rip"}" value="${esc(st.r)}" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-i="${i}">
+        ${sec ? `<button type="button" class="play" data-play="1" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-i="${i}" aria-label="Avvia il timer della serie ${i+1}">▶</button>` : ""}
         <button type="button" class="done" data-day="${esc(day.id)}" data-ex="${esc(ex.id)}" data-i="${i}" aria-pressed="${st.d ? "true" : "false"}" aria-label="Serie ${i+1} fatta, avvia recupero">✓</button>
       </div>`;
     }
@@ -408,13 +447,17 @@ function renderDay(day){
   h += `</div>
   <div class="section-t">Note di oggi</div>
   <textarea data-day="${esc(day.id)}" data-notes="1" aria-label="Note di oggi" placeholder="Come ti sei sentito, cosa cambiare la prossima volta…">${esc(s ? s.notes : "")}</textarea>
+  <div class="card" style="margin-top:14px">
+    <button type="button" class="btn primary" data-act="finish" data-day="${esc(day.id)}" ${s && sessHasData(s) ? "" : "disabled"}>✓ Concludi allenamento</button>
+    <p class="help">Lo salva nello storico con la data di oggi e riparti da zero la prossima volta. Se te ne dimentichi, si chiude da solo dopo 8 ore.</p>
+  </div>
   <details class="how card" style="margin-top:14px"><summary>Come progredire</summary>
     <p>Quando completi tutte le serie al massimo del range, rendi l'esercizio più difficile e riparti dal minimo: elastico più duro, più peso, discesa più lenta o una variante più difficile.</p></details>`;
   return h;
 }
 
 function renderHistory(){
-  const ids = historyIds().sort().reverse();
+  const ids = historyIds().reverse();
   let h = `<div class="section-t">Esporta</div>
     <div class="btns two">
       <button type="button" class="btn" data-act="exp-txt">Scarica storico (.txt)</button>
@@ -424,7 +467,7 @@ function renderHistory(){
   return h + `<div class="section-t">Allenamenti salvati (${ids.length})</div><div class="hist">` + ids.map(id => {
     const s = state.sessions[id];
     const rows = sessRows(s).map(r => `<div class="row"><span>${esc(r.name)}</span><span>${esc(r.e.sets.map(x => x.r || "–").join(" · "))}${r.unit === "sec" ? " sec" : ""}${r.e.band ? "<br>" + esc(r.e.band) : ""}</span></div>`).join("");
-    return `<article class="card"><div class="exhead"><div><div class="num">${esc(fmtDate(s.date))}</div><h3>${esc(sessLabel(s))}</h3></div>
+    return `<article class="card"><div class="exhead"><div><div class="num">${esc(fmtDate(s.date))}${s.open ? " · in corso" : ""}</div><h3>${esc(sessLabel(s))}</h3></div>
       <button type="button" class="btn danger" data-act="del-sess" data-id="${esc(id)}">Elimina</button></div>
       ${rows}${(s.notes || "").trim() ? `<div class="last">${esc(s.notes)}</div>` : ""}</article>`;
   }).join("") + `</div>`;
@@ -446,13 +489,18 @@ function renderPlan(){
   h += `</div>
   <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" data-act="add-day">+ Aggiungi giorno</button></div>
 
+  <div class="section-t">Impostazioni</div>
+  <div class="card">
+    <div><label class="sm" for="vol">Volume del suono a fine timer: <b id="volLbl">${volText()}</b></label>
+      <input id="vol" class="range" type="range" min="0" max="100" step="5" value="${Math.round(settings.vol * 100)}" data-setting="vol"></div>
+    <button type="button" class="btn" data-act="test-sound">▶ Prova il suono</button>
+    <p class="help">Il volume dipende anche da quello del telefono. Su iPhone, con l'interruttore silenzioso attivo il suono non si sente.</p>
+  </div>
+
   <div class="section-t">Condividi il programma</div>
   <div class="card">
-    <p class="help">Il link contiene solo gli esercizi, non i tuoi allenamenti. Chi lo apre può importarli nella sua app.</p>
-    <div class="btns two">
-      <button type="button" class="btn" data-act="share">Condividi link</button>
-      <button type="button" class="btn" data-act="exp-plan">Esporta file</button>
-    </div>
+    <p class="help">Manda il programma come file (WhatsApp, Telegram, mail…). Contiene solo gli esercizi, non i tuoi allenamenti: chi lo riceve lo carica con "Importa file".</p>
+    <button type="button" class="btn primary" data-act="share">Condividi programma</button>
   </div>
 
   <div class="section-t">Backup e importazione</div>
@@ -462,7 +510,10 @@ function renderPlan(){
       <button type="button" class="btn" data-act="backup">Backup completo</button>
       <button type="button" class="btn" data-act="import">Importa file</button>
     </div>
-    <button type="button" class="btn" data-act="exp-txt">Scarica storico (.txt)</button>
+    <div class="btns two">
+      <button type="button" class="btn" data-act="paste-open">Incolla link</button>
+      <button type="button" class="btn" data-act="exp-txt">Storico (.txt)</button>
+    </div>
   </div>`;
   return h;
 }
@@ -511,6 +562,20 @@ function renderDayEditor(d){
   return h;
 }
 
+function renderPaste(){
+  return `<h2 class="pagehead">Incolla un link</h2><div class="card">
+    <p class="help">Se aprendo il link ti dà errore, tieni premuto sul messaggio ricevuto, copia tutto il testo e incollalo qui.</p>
+    <textarea id="pasteBox" placeholder="Incolla qui il messaggio con il link" style="min-height:120px"></textarea>
+    <div class="btns two"><button type="button" class="btn" data-act="paste-cancel">Annulla</button>
+    <button type="button" class="btn primary" data-act="paste-go">Importa</button></div></div>`;
+}
+function renderError(){
+  return `<h2 class="pagehead">Non riesco a importare</h2><div class="card">
+    <p style="margin:0">${esc(state.error)}</p>
+    <div class="btns two"><button type="button" class="btn" data-act="err-close">Chiudi</button>
+    <button type="button" class="btn primary" data-act="paste-open">Incolla link</button></div></div>`;
+}
+function showError(msg){ state.pending = null; state.paste = false; state.error = msg; render(); window.scrollTo(0, 0); }
 function renderImport(){
   const p = state.pending;
   const days = p.plan ? p.plan.days : [];
@@ -531,7 +596,7 @@ function renderImport(){
 
 /* ---------- Export / import ---------- */
 function sessionsTxt(){
-  const ids = historyIds().sort();
+  const ids = historyIds();
   const lines = ["ALLENAMENTI", "Esportato il " + fmtDateLong(todayISO()) + " · " + ids.length + " allenamenti", ""];
   ids.forEach(id => {
     const s = state.sessions[id];
@@ -547,6 +612,13 @@ function sessionsTxt(){
   return lines.join("\n");
 }
 async function giveFile(name, text, mime){
+  // dentro Claude (anteprima) i file passano dal salvataggio della piattaforma
+  if (window.claude && typeof window.claude.use === "function") {
+    try {
+      const dl = await claude.use("downloads");
+      if (dl) { await dl.save({ filename: name, data: text }); toast("File salvato: " + name); return; }
+    } catch(e) { if (e && e.code === "declined") return; toast("Download non riuscito, riprova"); return; }
+  }
   const blob = new Blob([text], { type: mime });
   const touchDev = window.matchMedia && matchMedia("(pointer:coarse)").matches;
   try {
@@ -566,8 +638,9 @@ const stamp = () => todayISO();
 // Link di condivisione: programma compresso nel link (#importa=...)
 const b64u = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64u = str => { const s = atob(str.replace(/-/g, "+").replace(/_/g, "/")); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+const compactJson = p => JSON.stringify(p, (k, v) => (v === "" || (k === "unit" && v === "rip") || (Array.isArray(v) && !v.length && k === "warmup")) ? undefined : v);
 async function encodePlan(p){
-  const json = JSON.stringify(p);
+  const json = compactJson(p);
   if (window.CompressionStream) {
     try {
       const st = new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"));
@@ -576,14 +649,23 @@ async function encodePlan(p){
   }
   return "j" + b64u(new TextEncoder().encode(json));
 }
+const LINK_BROKEN = "Il link è arrivato incompleto: le app di chat tagliano i link troppo lunghi. Fatti mandare il programma come file (Programma → Condividi programma) e caricalo con Importa file.";
 async function decodePlan(code){
-  const kind = code[0], bytes = unb64u(code.slice(1));
-  if (kind === "z") {
-    if (!window.DecompressionStream) throw new Error("Questo browser è troppo vecchio per aprire il link. Fatti mandare il file del programma.");
-    const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return JSON.parse(await new Response(st).text());
-  }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const kind = code[0];
+  if (kind === "z" && !window.DecompressionStream) throw new Error("Questo browser è troppo vecchio per aprire il link. Fatti mandare il file del programma.");
+  try {
+    const bytes = unb64u(code.slice(1));
+    if (kind === "z") {
+      const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return JSON.parse(await new Response(st).text());
+    }
+    if (kind === "j") return JSON.parse(new TextDecoder().decode(bytes));
+  } catch(e) {}
+  throw new Error(LINK_BROKEN);
+}
+function codeFromText(t){
+  const m = String(t || "").match(/#importa=([zj][A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
 }
 const baseUrl = () => location.href.split("#")[0];
 async function refreshShareLink(){
@@ -595,21 +677,27 @@ async function refreshShareLink(){
   } catch(e){}
 }
 async function sharePlan(){
-  // se il programma è appena cambiato, crea subito un link non compresso (sempre aggiornato)
-  if (shareDirty || !shareLink) shareLink = baseUrl() + "#importa=j" + b64u(new TextEncoder().encode(JSON.stringify(state.plan)));
-  if (navigator.share) {
-    try { await navigator.share({ title: "Il mio programma di allenamento", text: "Apri il link per importare il mio programma nell'app Allenamento:", url: shareLink }); return; }
-    catch(e) { if (e && e.name === "AbortError") return; }
+  // Il programma si condivide come file: i link lunghi vengono tagliati dalle app di chat.
+  const text = JSON.stringify({ app: "allenamento", tipo: "programma", plan: state.plan }, null, 1);
+  const base = "programma-allenamento-" + stamp();
+  if (window.claude && typeof window.claude.use === "function") { giveFile(base + ".json", text, "application/json"); return; }
+  const msg = "Il mio programma di allenamento: aprilo nell'app con Programma → Importa file.";
+  if (navigator.canShare && navigator.share) {
+    const tries = [new File([text], base + ".json", { type: "application/json" }), new File([text], base + ".txt", { type: "text/plain" })];
+    for (const f of tries) {
+      try {
+        if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: base, text: msg }); return; }
+      } catch(e) { if (e && e.name === "AbortError") return; }
+    }
   }
-  try { await navigator.clipboard.writeText(shareLink); toast("Link copiato: incollalo dove vuoi"); }
-  catch(e) { window.prompt("Copia questo link:", shareLink); }
+  giveFile(base + ".json", text, "application/json");
 }
 
 function readImport(obj){
   if (obj && obj.sessions && typeof obj.sessions === "object") {
     const sessions = {};
     for (const [id, s] of Object.entries(obj.sessions)) {
-      if (s && typeof s === "object" && typeof s.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) && s.ex && typeof s.ex === "object") sessions[id] = s;
+      if (s && typeof s === "object" && typeof s.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) && s.ex && typeof s.ex === "object") { if (s.open === undefined) s.open = false; sessions[id] = s; }
     }
     return { kind: "backup", sessions, plan: obj.plan ? normalizePlan(obj.plan) : null };
   }
@@ -644,6 +732,12 @@ function confirmImport(){
 const view = $("#view");
 function onField(ev){
   const t = ev.target;
+  if (t.dataset.setting === "vol") {
+    settings.vol = Math.min(1, Math.max(0, Number(t.value) / 100));
+    lsSet(LS_SET, settings);
+    const l = $("#volLbl"); if (l) l.textContent = volText();
+    return;
+  }
   if (t.dataset.pf) {               // modifica del programma
     const d = dayById(t.dataset.pday); if (!d) return;
     const f = t.dataset.pf, v = t.value;
@@ -663,17 +757,20 @@ function onField(ev){
   }
   const dayId = t.dataset.day, day = dayId && dayById(dayId);
   if (!day) return;
-  const sess = ensureSession(day);
+  const { k: sk, s: sess } = ensureSession(day);
   if (t.dataset.notes) sess.notes = t.value;
   else {
     const ex = day.ex.find(e => e.id === (t.dataset.ex || t.dataset.band)); if (!ex) return;
     const e = ensureEx(sess, ex);
     if (t.dataset.band) e.band = t.value; else e.sets[Number(t.dataset.i)].r = t.value.trim();
   }
-  touch(sessionId(day.id));
+  touch(sk);
 }
 view.addEventListener("input", onField);
-view.addEventListener("change", ev => { if (ev.target.tagName === "SELECT") onField(ev); });
+view.addEventListener("change", ev => {
+  if (ev.target.tagName === "SELECT") onField(ev);
+  if (ev.target.dataset.setting === "vol") { unlockAudio(); beep(); }
+});
 // a fine modifica, i campi vuoti del programma tornano a un valore valido
 view.addEventListener("focusout", ev => {
   const t = ev.target;
@@ -706,13 +803,24 @@ view.addEventListener("click", ev => {
   const act = b.dataset.act;
 
   if (b.dataset.rest) { unlockAudio(); startTimer(Number(b.dataset.rest), b.dataset.name); return; }
+  if (b.dataset.play) {
+    unlockAudio();
+    const day = dayById(b.dataset.day), ex = day && day.ex.find(e => e.id === b.dataset.ex), i = Number(b.dataset.i);
+    if (!ex) return;
+    const inp = b.parentNode.querySelector("input");
+    const pick = v => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : null; };
+    const target = pick(inp && inp.value) || pick(inp && inp.placeholder) || pick(topOf(ex.reps)) || 30;
+    startTimer(target, ex.name + " · serie " + (i+1), "work", { day: day.id, ex: ex.id, i, sec: target });
+    return;
+  }
   if (b.classList.contains("done")) {
     unlockAudio();
     const day = dayById(b.dataset.day), ex = day && day.ex.find(e => e.id === b.dataset.ex), i = Number(b.dataset.i);
     if (!ex) return;
-    const e = ensureEx(ensureSession(day), ex);
+    const { k, s: sess } = ensureSession(day);
+    const e = ensureEx(sess, ex);
     e.sets[i].d = !e.sets[i].d;
-    touch(sessionId(day.id));
+    touch(k);
     if (e.sets[i].d && ex.rest) startTimer(ex.rest, ex.name + " · serie " + (i+1) + " fatta");
     render();
     return;
@@ -724,6 +832,27 @@ view.addEventListener("click", ev => {
     case "use-example": state.plan = normalizePlan(JSON.parse(JSON.stringify(EXAMPLE_PLAN))); savePlan(); go(state.plan.days[0].id); break;
     case "import": $("#file").click(); break;
     case "imp-cancel": state.pending = null; render(); break;
+    case "finish": {
+      const k = activeKey(b.dataset.day); if (!k) break;
+      if (!armed(b, "f" + k)) break;
+      const s = state.sessions[k];
+      s.open = false; s.date = todayISO(); s.updated = Date.now();
+      saveSessions(); setIdle();
+      toast("Allenamento salvato nello storico (" + fmtDate(s.date) + ")");
+      render(); window.scrollTo(0, 0);
+      break;
+    }
+    case "test-sound": unlockAudio(); beep(); break;
+    case "paste-open": state.error = null; state.paste = true; render(); window.scrollTo(0, 0); setTimeout(() => { const t = $("#pasteBox"); if (t) t.focus(); }, 50); break;
+    case "paste-cancel": state.paste = false; render(); break;
+    case "err-close": state.error = null; render(); break;
+    case "paste-go": {
+      const code = codeFromText(($("#pasteBox") || {}).value);
+      if (!code) { toast("Nel testo incollato non c'è un link di programma"); break; }
+      decodePlan(code).then(obj => { state.paste = false; state.pending = { kind: "plan", plan: normalizePlan(obj) }; render(); window.scrollTo(0, 0); })
+        .catch(e => showError(e.message));
+      break;
+    }
     case "imp-confirm": confirmImport(); break;
     case "exp-txt":
       if (!historyIds().length) { toast("Non ci sono ancora allenamenti da esportare"); break; }
@@ -759,26 +888,48 @@ let actx = null, tEnd = 0, tTotal = 0, tTick = null, tHide = null;
 function unlockAudio(){
   try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e){}
 }
+const volText = () => settings.vol <= 0 ? "spento" : Math.round(settings.vol * 100) + "%";
 function beep(){
+  const v = settings.vol;
   try {
-    if (!actx) return;
-    [0, .22, .44].forEach((off, k) => {
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = k === 2 ? 1175 : 880; o.connect(g); g.connect(actx.destination);
-      const t0 = actx.currentTime + off;
-      g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.35, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .18);
-      o.start(t0); o.stop(t0 + .2);
-    });
+    if (actx && v > 0) {
+      const peak = Math.max(.001, v);
+      [0, .22, .44].forEach((off, k) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = v > .75 ? "triangle" : "sine";
+        o.frequency.value = k === 2 ? 1175 : 880; o.connect(g); g.connect(actx.destination);
+        const t0 = actx.currentTime + off;
+        g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .18);
+        o.start(t0); o.stop(t0 + .2);
+      });
+    }
   } catch(e){}
   try { navigator.vibrate && navigator.vibrate([200,100,200]); } catch(e){}
 }
 const timerEl = $("#timer");
-function startTimer(sec, label){
+let tMode = "rest", tCtx = null;
+function startTimer(sec, label, mode = "rest", ctx = null){
   clearTimeout(tHide);
+  tMode = mode; tCtx = ctx;
   tTotal = sec; tEnd = Date.now() + sec*1000;
-  $("#tLabel").textContent = "Recupero · " + label;
-  timerEl.classList.remove("idle","end");
+  $("#tLabel").textContent = (mode === "work" ? "Esercizio · " : "Recupero · ") + label;
+  timerEl.classList.remove("idle","end","hidden");
+  timerEl.classList.toggle("work", mode === "work");
   clearInterval(tTick); tTick = setInterval(tick, 250); tick();
+}
+function finishWork(){
+  const c = tCtx; tCtx = null;
+  const day = c && dayById(c.day), ex = day && day.ex.find(e => e.id === c.ex);
+  if (!ex) { setIdle(); return; }
+  const { k, s } = ensureSession(day);
+  const e = ensureEx(s, ex);
+  if (!e.sets[c.i].r) e.sets[c.i].r = String(c.sec);
+  e.sets[c.i].d = true;
+  touch(k);
+  const a = document.activeElement;
+  if (!(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && view.contains(a))) render();
+  if (ex.rest) startTimer(ex.rest, ex.name + " · serie " + (c.i+1) + " fatta");
+  else { timerEl.classList.remove("work"); timerEl.classList.add("end"); $("#tLabel").textContent = "Serie " + (c.i+1) + " completata"; tHide = setTimeout(setIdle, 5000); }
 }
 function tick(){
   const left = Math.max(0, Math.ceil((tEnd - Date.now())/1000));
@@ -786,16 +937,21 @@ function tick(){
   $("#tBar").style.width = (tTotal ? left/tTotal*100 : 0) + "%";
   if (left <= 0) {
     clearInterval(tTick); tTick = null;
-    timerEl.classList.add("end"); $("#tLabel").textContent = "Via, prossima serie!";
     beep();
+    if (tMode === "work") { finishWork(); return; }
+    timerEl.classList.add("end"); $("#tLabel").textContent = "Via, prossima serie!";
     tHide = setTimeout(setIdle, 5000);
   }
 }
 $("#tPlus").addEventListener("click", () => { if (!tTick) return; tEnd += 15000; tTotal += 15; tick(); });
 $("#tMinus").addEventListener("click", () => { if (!tTick) return; tEnd = Math.max(Date.now(), tEnd - 15000); tick(); });
-function setIdle(){ clearTimeout(tHide); clearInterval(tTick); tTick = null; timerEl.classList.remove("end"); timerEl.classList.add("idle"); $("#tLabel").textContent = "Timer di recupero"; $("#tClock").textContent = "Tocca ✓ alla fine di ogni serie"; }
+function setIdle(){ clearTimeout(tHide); clearInterval(tTick); tTick = null; tCtx = null; tMode = "rest"; timerEl.classList.remove("end","work"); timerEl.classList.add("idle"); $("#tLabel").textContent = "Timer"; $("#tClock").textContent = "Tocca ✓ alla fine di ogni serie"; }
 $("#tSkip").addEventListener("click", setIdle);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && tTick) tick(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (tTick) tick();
+  if (closeStale() && !state.pending) render();
+});
 
 /* ---------- Navigazione ---------- */
 const hashFor = tab => tab === "sto" ? "#storico" : tab === "prog" ? "#programma" : "#g-" + tab;
@@ -827,10 +983,11 @@ function checkImportLink(){
   const code = h.slice(9);
   history.replaceState(null, "", location.pathname + location.search);
   decodePlan(code).then(obj => { state.pending = { kind: "plan", plan: normalizePlan(obj) }; render(); window.scrollTo(0, 0); })
-    .catch(e => { toast(e && e.message && !(e instanceof SyntaxError) ? e.message : "Il link del programma non è valido"); render(); });
+    .catch(e => { showError(e && e.message ? e.message : LINK_BROKEN); });
   return true;
 }
 
+closeStale();
 state.tab = state.plan ? fromHash() : null;
 checkImportLink();
 render();
